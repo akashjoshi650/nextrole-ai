@@ -11,7 +11,7 @@ One file per feature. Each file tracks **what's done** (with dates) and **what s
 | 03 | [Sidebar filters](03-sidebar-filters.md) | 🟡 Search works, other filters to do | 2026-10-28 |
 | 04 | [Job listings & details](04-job-listings-and-details.md) | 🟡 UI done, logic to do | 2026-10-28 |
 | 05 | [Jobs API (Node)](05-jobs-api.md) | 🟡 Skeleton only | 2026-10-26 |
-| 06 | [Documentation](06-documentation.md) | ✅ Done (ongoing) | 2026-10-27 |
+| 06 | [Documentation](06-documentation.md) | ✅ Done (ongoing) | 2026-11-12 |
 | 07 | [Routing](07-routing.md) | ✅ Done | 2026-10-28 |
 | 08 | [Saved jobs](08-saved-jobs.md) | 🟡 Works locally, backend to do | 2026-10-27 |
 | 09 | [Profile](09-profile.md) | 🟡 Works locally, backend to do | 2026-10-27 |
