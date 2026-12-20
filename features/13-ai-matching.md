@@ -1,22 +1,24 @@
 # AI matching
 
-**Status:** ⬜ Planned
-**Started:** — · **Last updated:** —
+**Status:** 🟡 AI service built, not wired to Node yet
+**Started:** 2026-12-20 · **Last updated:** 2026-12-20
 **Files:** `ai-service/` (to create)
 
 ## Why
 The core of the app: a match score, matching/missing skills, and "why this fits you" for every job.
 
 ## Done
-- Nothing yet. The UI for it already exists (score ring, skills, reasons in `JobDetails.jsx`) with mock data.
+- [x] 2026-12-20: `ai-service/` with FastAPI: `POST /analyze` takes `{ profile, job }`, returns `match`, `matchingSkills`, `missingSkills`, `summary`, `reasons` (same shape as `JobDetails.jsx`).
+- [x] 2026-12-20: Step 1, **Extract (LLM):** profile and job → JSON validated with Pydantic, one retry when the JSON is invalid. Job HTML stripped first.
+- [x] 2026-12-20: Step 2, **Score (code):** required skills ×2, nice-to-have ×1, −10 per missing year of experience (max −30). Skill names normalized ("ReactJS" = "React").
+- [x] 2026-12-20: Step 3, **Explain (LLM):** summary + reasons from the step 2 facts only.
+- [x] 2026-12-20: Same code for Ollama and OpenAI (`LLM_PROVIDER`, `LLM_MODEL`).
+- [x] 2026-12-20: 14 tests with a fake LLM, and `evals/` (4 job postings, recall / precision / stability per model).
 
 ## To do
-- [ ] Create `ai-service/` with FastAPI: `POST /analyze` takes `{ profile, job }`.
-- [ ] Step 1, **Extract (LLM):** skills / years / roles from the profile + resume and from the job description, as JSON validated with Pydantic.
-- [ ] Step 2, **Score (code):** matching = profile ∩ job skills, missing = job − profile, weighted score.
-- [ ] Step 3, **Explain (LLM):** short summary + reasons, based on the step 2 facts.
+- [ ] Run `evals/` on `qwen2.5:7b`, `llama3.1:8b` and `gpt-4o-mini`, and write the results table here.
+- [ ] Node route that calls `POST /analyze` (`AI_SERVICE_URL`).
 - [ ] Cache results in `job_matches` by `(profile_version, job_id)`.
-- [ ] Ollama locally (`llama3.1:8b` / `qwen2.5:7b`), OpenAI for comparison, using the same `openai` SDK.
 - [ ] (Optional) embedding similarity blended into the score.
 
 ## Notes

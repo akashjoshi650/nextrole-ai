@@ -1,0 +1,38 @@
+[
+  {
+    "name": "python-backend",
+    "job": {
+      "title": "Backend Engineer (Python)",
+      "description": "<p>We need a backend engineer with 2+ years of experience.</p><p><b>Must have:</b> Python, FastAPI, PostgreSQL, REST APIs.</p><p><b>Nice to have:</b> Docker, AWS.</p>"
+    },
+    "expected_required": ["Python", "FastAPI", "PostgreSQL", "REST APIs"],
+    "expected_nice": ["Docker", "AWS"]
+  },
+  {
+    "name": "react-frontend",
+    "job": {
+      "title": "Frontend Developer",
+      "description": "<p>Build fast UIs with React and TypeScript. You know CSS well and have used Redux or Zustand. Experience with Next.js is a plus. 3 years minimum.</p>"
+    },
+    "expected_required": ["React", "TypeScript", "CSS", "Redux"],
+    "expected_nice": ["Next.js"]
+  },
+  {
+    "name": "ai-engineer",
+    "job": {
+      "title": "AI Engineer",
+      "description": "<ul><li>Build LLM features with Python and the OpenAI API</li><li>Design RAG pipelines with a vector database</li><li>Write evals for prompts</li></ul><p>Bonus: LangGraph, fine-tuning.</p>"
+    },
+    "expected_required": ["Python", "LLMs", "OpenAI API", "RAG", "Vector database"],
+    "expected_nice": ["LangGraph", "Fine-tuning"]
+  },
+  {
+    "name": "node-fullstack",
+    "job": {
+      "title": "Full Stack Developer",
+      "description": "<p>Node.js and Express on the backend, React on the front. SQL Server experience required. Nice: Azure, CI/CD.</p>"
+    },
+    "expected_required": ["Node.js", "Express", "React", "SQL Server"],
+    "expected_nice": ["Azure", "CI/CD"]
+  }
+]

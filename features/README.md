@@ -18,7 +18,7 @@ One file per feature. Each file tracks **what's done** (with dates) and **what s
 | 10 | [Resume upload](10-resume-upload.md) | 🟡 UI only | 2026-10-27 |
 | 11 | [Database (SQL Server)](11-database.md) | ⬜ Planned | — |
 | 12 | [Real job import](12-real-job-import.md) | ⬜ Planned | — |
-| 13 | [AI matching](13-ai-matching.md) | ⬜ Planned | — |
+| 13 | [AI matching](13-ai-matching.md) | 🟡 AI service built, not wired to Node | 2026-12-20 |
 | 14 | [Authentication](14-authentication.md) | 🟡 Real signup + login (httpOnly cookie); admin endpoints to do | 2026-12-20 |
 
 **Status key:** ✅ Done · 🟡 Partly done · ⬜ Planned (not started)

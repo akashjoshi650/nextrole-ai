@@ -24,7 +24,7 @@ Target architecture:
 React (frontend/) ──► Node + Express (jobs_api/) ──► SQL Server
                               │
                               ▼
-                     Python + FastAPI (ai-service/, not built yet) ──► Ollama / OpenAI
+                     Python + FastAPI (ai-service/) ──► Ollama / OpenAI
 ```
 
 - React talks **only** to the Node API.
@@ -36,8 +36,9 @@ React (frontend/) ──► Node + Express (jobs_api/) ──► SQL Server
 | Folder / file                  | Status                                                                                                                     |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
 | `frontend/`                    | UI complete, but **all data is hard-coded mock data** inside the components. No API calls yet.                             |
-| `jobs_api/`                    | Express skeleton. `/api/health` works; `/api/jobs` and `/api/jobs/:id` are stubs (`[]` / 404). No database connection yet. |
+| `jobs_api/`                    | Express. `/api/health` works. `/api/jobs` merges raw Himalayas + Remotive results (not yet mapped to the UI job shape); `/api/jobs/getRemotiveJobs` and `/getHimalayasJobs` return one source each. No database yet. |
 | `main.py`, `utils/jobs_api.py` | Python prototype that fetches jobs from the Remotive API. Planned to move into `ai-service/`.                              |
+| `ai-service/`                  | FastAPI `POST /analyze` (extract → score → explain), tests with a fake LLM, `evals/`. Not called by Node yet. See `ai-service/README.md`. |
 | `database/`                    | Empty folder (untracked). `schema.sql` described in README doesn't exist yet.                                              |
 
 We're at the start of **README Phase 1** (Node API + SQL Server with mock data).
@@ -97,7 +98,6 @@ uv run main.py
 
 - Always run `npm install` from inside the service folder (`frontend/` or `jobs_api/`), never the repo root. Tailwind was once installed at the root by mistake, which broke the frontend build.
 - **Database mismatch:** README and plan say **SQL Server** (`mssql` package), but the TODO comments in `jobs_api/src/routes/jobs.js` say "MySQL". SQL Server is the intended choice.
-- **No root `.gitignore`**, so `utils/__pycache__/` got committed. Add one with `node_modules/`, `.env`, `__pycache__/`, `.venv/`, `dist/`.
 - `.vscode/launch.json` points Chrome at port 8080, but Vite runs on 5173.
 - Never commit `.env` files or API keys.
 - Don't scrape LinkedIn/Indeed (terms of service) — use APIs like Remotive, Adzuna, JSearch, Greenhouse/Lever.
