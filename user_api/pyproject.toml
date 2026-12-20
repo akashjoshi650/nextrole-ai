@@ -1,13 +1,20 @@
 [project]
-name = "1-job-finder"
+name = "user-api"
 version = "0.1.0"
 requires-python = ">=3.10"
 dependencies = [
+    "alembic>=1.20.1",
+    "bcrypt>=5.1.0",
     "beautifulsoup4>=4.15.0",
+    "fastapi[standard]>=0.162.5",
     "ipython>=8.39.0",
     "openai>=3.31.0",
+    "passlib>=1.9.6",
+    "psycopg2-binary>=2.9.13",
     "python-dotenv>=1.2.4",
     "requests>=2.34.2",
+    "sqlalchemy>=2.0.59",
+    "uvicorn>=0.54.0",
 ]
 
 [dependency-groups]
