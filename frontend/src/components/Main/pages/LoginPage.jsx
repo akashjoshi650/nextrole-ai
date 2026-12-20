@@ -54,12 +54,22 @@ function LoginPage() {
       // Send one international-format string, e.g. "+919876543210".
       identifier = toE164(countryCode, phone);
     } else {
-      identifier = username;
+      // Usernames are saved lowercase at signup, so match that here.
+      identifier = username.trim().toLowerCase();
+      if (!identifier) {
+        setError("Please enter your username.");
+        return;
+      }
+    }
+    if (!password) {
+      setError("Please enter your password.");
+      return;
     }
 
     setIsSubmitting(true);
     try {
-      await login(identifier, password);
+      // `method` tells the server which column to look in: "username" | "phone".
+      await login(identifier, password, method);
       navigate(redirectTo, { replace: true });
     } catch (err) {
       setError(err.message);

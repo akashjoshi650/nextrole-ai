@@ -1,6 +1,6 @@
 # Authentication
 
-**Status:** 🟡 Signup saves to Postgres (real); login still mock
+**Status:** 🟡 Real signup + login with JWT; protected API endpoints to do
 **Started:** 2026-12-20 · **Last updated:** 2026-12-20
 **Files:** `frontend/src/components/Main/pages/LoginPage.jsx`, `frontend/src/components/Main/pages/SignupPage.jsx`, `frontend/src/components/auth/` (`AuthCard`, `PhoneInput`, `phone.js`, `formStyles.js`), `frontend/src/data/countries.js`, `frontend/src/components/RequireAuth.jsx`, `frontend/src/context/AuthContext.js`, `frontend/src/context/AuthProvider.jsx`, `frontend/src/api/auth.js`, `frontend/src/components/Navbar/Profile.jsx`, `frontend/src/App.jsx`
 
@@ -21,14 +21,16 @@ Each user gets their own profile and saved jobs. Right now there's one hard-code
 - [x] 2026-12-20: Shared auth components in `components/auth/`: `AuthCard` (page layout), `PhoneInput` (country code + number), `phone.js` helpers (`toE164`), `formStyles.js`.
 - [x] 2026-12-20: **Signup hooked to the real API.** `signupRequest` sends `PUT /user/create_user` to `user_api` (base URL in `frontend/src/api/config.js`, override with `VITE_USER_API_URL`). camelCase → snake_case. FastAPI errors (400 string or 422 list) become one readable message (`readApiError`). After signup you go to `/login` with a green "Account created" message and the username filled in (no auto-login: the API returns no token yet).
 - [x] 2026-12-20: `user_api` security: signup no longer accepts `role` (server always sets `"member"`), `last_name` optional, duplicate checks for email and phone (not just username). CORS allows only `CORS_ORIGINS` from `user_api/.env` (default `http://localhost:5173`).
+- [x] 2026-12-20: **Real login.** `POST /user/token` in `user_api` looks the user up by `username` or `phone` (`method` field), checks the password with bcrypt, and returns a JWT (`sub`, `id`, `role`, `exp`). Expiry from `ACCESS_TOKEN_EXPIRE_MINUTES`, key from `SECRET_KEY` in `.env`. Unknown method or user → same 400 "Incorrect username or password".
+- [x] 2026-12-20: Frontend `loginRequest` calls it and stores `{ username, id, role, token, expiresAt }` (payload decoded for display only, never trusted). Expired sessions are dropped on load, and a timer logs you out when the token expires. Mock login and demo account removed.
 - [x] 2026-12-20: Started a Python `user_api` (FastAPI + SQLAlchemy + Alembic + PostgreSQL) with a `users` table migration. Routers `auth.py` and `user.py` exist but have no endpoints yet.
 
 ## To do
-- [ ] Real login endpoint in `user_api` (`POST /auth/token`): check the password with bcrypt, return a JWT.
-- [ ] Replace the mock in `frontend/src/api/auth.js` with a `fetch()` to that endpoint (keep the `{ username, token }` return shape).
 - [ ] Validate every signup field again on the server (Pydantic), never trust the browser's checks.
 - [ ] Send the token with API requests (`Authorization: Bearer <token>`) and protect `/api/profile` and `/api/saved`.
-- [ ] Log out automatically when the token expires (API returns 401).
+- [ ] `get_current_user` in `user_api` that verifies the token; `/user/me` (own row) and admin-only endpoints (403 for members).
+- [ ] Log out when any API call returns 401.
+- [ ] Navbar shows the logged-in username, not the hard-coded profile name.
 - [ ] Decide where auth lives: README says the browser talks only to Node (`jobs_api`), but auth is being built in Python (`user_api`).
 
 ## What I learned
@@ -43,4 +45,5 @@ Each user gets their own profile and saved jobs. Right now there's one hard-code
 - **Lift shared UI out:** `AuthCard` and `formStyles.js` stop login and signup drifting apart visually.
 - **CORS:** the browser blocks React (port 5173) from calling FastAPI (port 8000) unless the API allows that origin. List trusted origins only.
 - **Never let the client choose permissions:** anyone can call the API without your frontend (curl, Postman, DevTools), so fields like `role` must be set by the server.
+- **JWT:** `header.payload.signature`. Anyone can READ the payload (it's only base64), but only the server can SIGN it, so changing `role` breaks the signature. Never put secrets in the payload.
 - **Frontend guards are only for UX:** anyone can edit localStorage. Real security comes from the backend checking the token on every request.
