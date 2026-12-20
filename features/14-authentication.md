@@ -1,6 +1,6 @@
 # Authentication
 
-**Status:** 🟡 Real signup + login with JWT; protected API endpoints to do
+**Status:** 🟡 Real signup + login, JWT in httpOnly cookie, `/user/me` works; admin endpoints to do
 **Started:** 2026-12-20 · **Last updated:** 2026-12-20
 **Files:** `frontend/src/components/Main/pages/LoginPage.jsx`, `frontend/src/components/Main/pages/SignupPage.jsx`, `frontend/src/components/auth/` (`AuthCard`, `PhoneInput`, `phone.js`, `formStyles.js`), `frontend/src/data/countries.js`, `frontend/src/components/RequireAuth.jsx`, `frontend/src/context/AuthContext.js`, `frontend/src/context/AuthProvider.jsx`, `frontend/src/api/auth.js`, `frontend/src/components/Navbar/Profile.jsx`, `frontend/src/App.jsx`
 
@@ -23,12 +23,16 @@ Each user gets their own profile and saved jobs. Right now there's one hard-code
 - [x] 2026-12-20: `user_api` security: signup no longer accepts `role` (server always sets `"member"`), `last_name` optional, duplicate checks for email and phone (not just username). CORS allows only `CORS_ORIGINS` from `user_api/.env` (default `http://localhost:5173`).
 - [x] 2026-12-20: **Real login.** `POST /user/token` in `user_api` looks the user up by `username` or `phone` (`method` field), checks the password with bcrypt, and returns a JWT (`sub`, `id`, `role`, `exp`). Expiry from `ACCESS_TOKEN_EXPIRE_MINUTES`, key from `SECRET_KEY` in `.env`. Unknown method or user → same 400 "Incorrect username or password".
 - [x] 2026-12-20: Frontend `loginRequest` calls it and stores `{ username, id, role, token, expiresAt }` (payload decoded for display only, never trusted). Expired sessions are dropped on load, and a timer logs you out when the token expires. Mock login and demo account removed.
+- [x] 2026-12-20: **Switched from localStorage to an httpOnly cookie.** `POST /user/token` sets `access_token` (`HttpOnly`, `SameSite=Lax`, `Secure` from `COOKIE_SECURE`, `Max-Age` = token lifetime) and returns only `{ username, id, role, expires_at }`. New `POST /user/logout` deletes the cookie. CORS has `allow_credentials=True`; every frontend `fetch` uses `credentials: "include"`.
+- [x] 2026-12-20: `user_api/dependencies.py`: shared `get_db`, JWT settings, `create_access_token`, and `get_current_user` (reads + verifies the cookie; 401 for missing, tampered, or expired). `GET /user/me` returns your own row (id from the token) via `MeResponse`, so `hashed_password` never leaves the server.
+- [x] 2026-12-20: Frontend asks `/user/me` on page load (`user` is `undefined` while checking → "Loading…", so a refresh doesn't flash to /login). Logout calls the server. Old `nextrole.auth` token in localStorage is deleted.
 - [x] 2026-12-20: Started a Python `user_api` (FastAPI + SQLAlchemy + Alembic + PostgreSQL) with a `users` table migration. Routers `auth.py` and `user.py` exist but have no endpoints yet.
 
 ## To do
 - [ ] Validate every signup field again on the server (Pydantic), never trust the browser's checks.
-- [ ] Send the token with API requests (`Authorization: Bearer <token>`) and protect `/api/profile` and `/api/saved`.
-- [ ] `get_current_user` in `user_api` that verifies the token; `/user/me` (own row) and admin-only endpoints (403 for members).
+- [ ] Protect `/api/profile` and `/api/saved` with `user_dependency`.
+- [ ] Set `COOKIE_SECURE=true` in production (HTTPS).
+- [ ] Admin-only endpoints (e.g. `GET /admin/users`), 403 for members.
 - [ ] Log out when any API call returns 401.
 - [ ] Navbar shows the logged-in username, not the hard-coded profile name.
 - [ ] Decide where auth lives: README says the browser talks only to Node (`jobs_api`), but auth is being built in Python (`user_api`).
@@ -46,4 +50,8 @@ Each user gets their own profile and saved jobs. Right now there's one hard-code
 - **CORS:** the browser blocks React (port 5173) from calling FastAPI (port 8000) unless the API allows that origin. List trusted origins only.
 - **Never let the client choose permissions:** anyone can call the API without your frontend (curl, Postman, DevTools), so fields like `role` must be set by the server.
 - **JWT:** `header.payload.signature`. Anyone can READ the payload (it's only base64), but only the server can SIGN it, so changing `role` breaks the signature. Never put secrets in the payload.
+- **httpOnly cookie vs localStorage:** JavaScript can read localStorage, so an XSS script could steal a token there. An httpOnly cookie is invisible to JavaScript; the browser sends it automatically.
+- **SameSite=Lax:** the browser won't attach the cookie to POSTs started by other sites, which blocks CSRF.
+- **localhost vs 127.0.0.1:** different sites for cookies. Open the app at `http://localhost:5173`, matching `CORS_ORIGINS`.
+- **`.env` needs a final newline:** appending to a file without one glues the new line onto the last one.
 - **Frontend guards are only for UX:** anyone can edit localStorage. Real security comes from the backend checking the token on every request.

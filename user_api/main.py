@@ -12,11 +12,14 @@ app = FastAPI()
 
 # CORS: browsers block a page on one origin (http://localhost:5173, the React
 # dev server) from calling an API on another origin (http://localhost:8000)
-# unless the API says "I allow that origin". Only list origins you trust;
-# never use "*" together with credentials.
+# unless the API says "I allow that origin". Only list origins you trust.
+# allow_credentials=True lets the browser send and save our login cookie on
+# these cross-origin requests. With credentials, browsers refuse "*" as the
+# origin, so the exact origins must be listed.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173").split(","),
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )

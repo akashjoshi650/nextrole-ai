@@ -1,45 +1,24 @@
-import os
-from typing import Annotated
-from datetime import datetime, timedelta, timezone
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
-from database import  SessionLocal
-from passlib.context import CryptContext
-from models import Users
-from schemas.user_request import CreateUserRequest, LoginForTokenAcessRequest
-import jwt
+from datetime import timedelta
 
-# JWT settings from user_api/.env (loaded by main.py / database.py via load_dotenv).
-# SECRET_KEY signs every token: anyone who has it can forge "role": "admin",
-# so it lives only in .env (git-ignored), never in code.
-# os.environ[...] crashes at startup if it's missing, which is what we want:
-# better than silently signing tokens with an empty key.
-SECRET_KEY = os.environ["SECRET_KEY"]
-ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")  # not secret, just a setting
-ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30"))
+from fastapi import APIRouter, HTTPException, Response, status
+from passlib.context import CryptContext
+
+from dependencies import (
+    ACCESS_TOKEN_EXPIRE_MINUTES,
+    COOKIE_NAME,
+    COOKIE_SECURE,
+    create_access_token,
+    db_dependency,
+)
+from models import Users
+from schemas.user_request import CreateUserRequest, LoginForTokenAcessRequest, LoginResponse
 
 router = APIRouter(
     prefix="/user",
     tags=["user"]
 )
 
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
-
-
-
-db_dependency = Annotated[Session, Depends(get_db)]
 bcrypt_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
-def create_access_token(username:str , user_id:int , role:str ,expires_delta: timedelta):
-    encode = {'sub': username, 'id': user_id, 'role':role}
-    expires = datetime.now(timezone.utc) + expires_delta
-    encode.update({'exp': expires})
-    return jwt.encode(encode , SECRET_KEY, algorithm=ALGORITHM )
 
 
 @router.put(
@@ -75,15 +54,15 @@ def create_user(db: db_dependency, create_user_request: CreateUserRequest):
     db.commit()
 
 
-# Without this decorator FastAPI never registers the function, so no URL reaches it.
 # Full path: POST /user/token (the router's prefix is "/user").
 @router.post(
     '/token',
+    response_model=LoginResponse,
     responses={
         400: {"description": "Incorrect username or password"}
     },
 )
-def login_for_access_token(db:db_dependency , user_request:LoginForTokenAcessRequest):
+def login_for_access_token(db:db_dependency , user_request:LoginForTokenAcessRequest, response: Response):
     # Which column to look in. `username` holds whatever the user typed:
     # a username, an email, or a full phone number like "+919876543210".
     lookup_columns = {
@@ -102,10 +81,44 @@ def login_for_access_token(db:db_dependency , user_request:LoginForTokenAcessReq
         raise HTTPException(status_code=400, detail="Incorrect username or password")
     if not bcrypt_context.verify(user_request.password, user_model.hashed_password):
         raise HTTPException(status_code=400, detail="Incorrect username or password")
-    acess_token = create_access_token(user_model.username, user_model.id, user_model.role,timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
 
-    return {"access_token": acess_token, "token_type": "bearer"}
+    lifetime = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    access_token, expires_at = create_access_token(user_model.username, user_model.id, user_model.role, lifetime)
+
+    # The token goes in a cookie instead of the response body:
+    #   httponly=True  -> JavaScript can't read it, so an XSS script can't steal it
+    #   samesite="lax" -> the browser won't send it on POSTs from other sites (CSRF protection)
+    #   secure         -> HTTPS only; False on localhost, True in production (COOKIE_SECURE)
+    #   max_age        -> the browser deletes it when the token expires anyway
+    response.set_cookie(
+        key=COOKIE_NAME,
+        value=access_token,
+        httponly=True,
+        samesite="lax",
+        secure=COOKIE_SECURE,
+        max_age=int(lifetime.total_seconds()),
+        path="/",
+    )
+
+    # Only what the UI needs. No token here.
+    return LoginResponse(
+        username=user_model.username,
+        id=user_model.id,
+        role=user_model.role,
+        expires_at=expires_at,
+    )
 
 
-    
-
+# JavaScript can't delete an httpOnly cookie, so logging out must go through
+# the server. Full path: POST /user/logout.
+@router.post('/logout', status_code=status.HTTP_204_NO_CONTENT)
+def logout(response: Response):
+    # Must use the same name, path, samesite and secure as when it was set,
+    # or the browser treats it as a different cookie and keeps the old one.
+    response.delete_cookie(
+        key=COOKIE_NAME,
+        httponly=True,
+        samesite="lax",
+        secure=COOKIE_SECURE,
+        path="/",
+    )

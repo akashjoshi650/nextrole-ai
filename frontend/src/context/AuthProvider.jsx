@@ -1,52 +1,57 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AuthContext } from "./AuthContext";
-import { loadFromStorage, saveToStorage } from "./storage";
-import { loginRequest, signupRequest } from "../api/auth";
+import { fetchCurrentUser, loginRequest, logoutRequest, signupRequest } from "../api/auth";
 
-const STORAGE_KEY = "nextrole.auth";
+// The old version kept the JWT here. Remove any leftover copy: a token sitting
+// in localStorage is exactly what we switched to cookies to avoid.
+localStorage.removeItem("nextrole.auth");
 
-// The saved session, or null if there is none or its token has expired.
-function loadSession() {
-  const saved = loadFromStorage(STORAGE_KEY, null);
-  if (!saved?.token || !saved.expiresAt || saved.expiresAt <= Date.now()) {
-    localStorage.removeItem(STORAGE_KEY);
-    return null;
-  }
-  return saved;
-}
-
-// Keeps the logged-in user (and their JWT) in localStorage so a page refresh
-// doesn't log you out. `user` = { username, id, role, token, expiresAt } or null.
+// Who is logged in. The real proof is the httpOnly cookie, which only the
+// browser and server can see, so on page load we ask the server (/user/me).
+//
+// `user` is:
+//   undefined -> still asking the server (show a loading state, don't redirect yet)
+//   null      -> not logged in
+//   { username, id, role, expiresAt } -> logged in
 function AuthProvider({ children }) {
-  const [user, setUser] = useState(loadSession);
+  const [user, setUser] = useState(undefined);
 
-  function logout() {
-    localStorage.removeItem(STORAGE_KEY);
-    setUser(null);
-  }
+  // On first load: am I logged in? (Cookie survives a refresh; React state doesn't.)
+  useEffect(() => {
+    let cancelled = false; // ignore the answer if this component unmounted meanwhile
+    fetchCurrentUser()
+      .then((me) => !cancelled && setUser(me))
+      .catch(() => !cancelled && setUser(null)); // server down -> treat as logged out
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  // Log out automatically the moment the token expires, even if the tab
-  // stays open. Without this you'd look logged in, but every API call would
-  // fail with 401 once the server starts checking tokens.
+  const logout = useCallback(async () => {
+    setUser(null); // update the UI straight away
+    try {
+      await logoutRequest(); // server deletes the cookie
+    } catch {
+      // Server unreachable: the cookie expires on its own (max_age).
+    }
+  }, []);
+
+  // Log out the moment the session expires, even if the tab stays open.
   useEffect(() => {
     if (!user) return;
     const timer = setTimeout(logout, user.expiresAt - Date.now());
     return () => clearTimeout(timer); // cancel if the user logs out/in first
-  }, [user]);
+  }, [user, logout]);
 
-  // `method` is "username" | "phone"; `identifier` is what was typed
-  // (e.g. "akki" or "+919876543210"). Throws if the login fails, so the
-  // login page can show the server's message.
+  // `method` is "username" | "phone"; `identifier` is what was typed.
+  // Throws if the login fails, so the login page can show the server's message.
   async function login(identifier, password, method) {
-    const loggedInUser = await loginRequest(identifier, password, method);
-    saveToStorage(STORAGE_KEY, loggedInUser);
-    setUser(loggedInUser);
+    setUser(await loginRequest(identifier, password, method));
   }
 
   return (
-    // signup = signupRequest: it creates the account on the server but does NOT
-    // log you in (the API returns no token), so the signup page sends you to
-    // /login afterwards. It throws on failure, e.g. "Username already exists".
+    // signup = signupRequest: creates the account but does NOT log you in,
+    // so the signup page sends you to /login afterwards.
     <AuthContext.Provider value={{ user, login, signup: signupRequest, logout }}>
       {children}
     </AuthContext.Provider>
