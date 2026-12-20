@@ -19,7 +19,7 @@ One file per feature. Each file tracks **what's done** (with dates) and **what s
 | 11 | [Database (SQL Server)](11-database.md) | ⬜ Planned | — |
 | 12 | [Real job import](12-real-job-import.md) | ⬜ Planned | — |
 | 13 | [AI matching](13-ai-matching.md) | ⬜ Planned | — |
-| 14 | [Authentication](14-authentication.md) | ⬜ Planned | — |
+| 14 | [Authentication](14-authentication.md) | 🟡 Signup real (Postgres), login still mock | 2026-12-20 |
 
 **Status key:** ✅ Done · 🟡 Partly done · ⬜ Planned (not started)
 

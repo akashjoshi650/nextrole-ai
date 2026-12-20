@@ -5,15 +5,18 @@ import './index.css'
 import App from './App.jsx'
 import ProfileProvider from './context/ProfileProvider.jsx'
 import SavedJobsProvider from './context/SavedJobsProvider.jsx'
+import AuthProvider from './context/AuthProvider.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
-      <ProfileProvider>
-        <SavedJobsProvider>
-          <App />
-        </SavedJobsProvider>
-      </ProfileProvider>
+      <AuthProvider>
+        <ProfileProvider>
+          <SavedJobsProvider>
+            <App />
+          </SavedJobsProvider>
+        </ProfileProvider>
+      </AuthProvider>
     </BrowserRouter>
   </StrictMode>,
 )
