@@ -13,6 +13,7 @@ from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from database import SessionLocal
+from models import Users
 
 # ---- JWT settings (from user_api/.env) -------------------------------------
 # SECRET_KEY signs every token: anyone who has it can forge "role": "admin",
@@ -82,3 +83,11 @@ def get_current_user(request: Request) -> dict:
 
 # Add `user: user_dependency` to an endpoint to require login.
 user_dependency = Annotated[dict, Depends(get_current_user)]
+
+
+# The full database row for the logged-in user.
+def get_db_user(db, user) -> Users:
+    db_user = db.get(Users, user["id"])  # the id comes from the login cookie
+    if db_user is None:
+        raise HTTPException(401, "Account no longer exists")
+    return db_user
