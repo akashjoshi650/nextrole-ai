@@ -24,4 +24,5 @@ def get_me(user: user_dependency, db: db_dependency):
     # response_model=MeResponse only sends the fields listed there, so
     # hashed_password never leaves the server.
     profile = UserResponse.model_validate(user_model)  # reads the SQLAlchemy row
+    
     return MeResponse(**profile.model_dump(), expires_at=user["expires_at"])

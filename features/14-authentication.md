@@ -27,6 +27,7 @@ Each user gets their own profile and saved jobs. Right now there's one hard-code
 - [x] 2026-12-20: `user_api/dependencies.py`: shared `get_db`, JWT settings, `create_access_token`, and `get_current_user` (reads + verifies the cookie; 401 for missing, tampered, or expired). `GET /user/me` returns your own row (id from the token) via `MeResponse`, so `hashed_password` never leaves the server.
 - [x] 2026-12-20: Frontend asks `/user/me` on page load (`user` is `undefined` while checking → "Loading…", so a refresh doesn't flash to /login). Logout calls the server. Old `nextrole.auth` token in localStorage is deleted.
 - [x] 2026-12-20: Started a Python `user_api` (FastAPI + SQLAlchemy + Alembic + PostgreSQL) with a `users` table migration. Routers `auth.py` and `user.py` exist but have no endpoints yet.
+- [x] 2026-12-26: Navbar shows the logged-in user's own name instead of the hard-coded one.
 
 ## To do
 - [ ] Validate every signup field again on the server (Pydantic), never trust the browser's checks.
@@ -34,7 +35,6 @@ Each user gets their own profile and saved jobs. Right now there's one hard-code
 - [ ] Set `COOKIE_SECURE=true` in production (HTTPS).
 - [ ] Admin-only endpoints (e.g. `GET /admin/users`), 403 for members.
 - [ ] Log out when any API call returns 401.
-- [ ] Navbar shows the logged-in username, not the hard-coded profile name.
 - [ ] Decide where auth lives: README says the browser talks only to Node (`jobs_api`), but auth is being built in Python (`user_api`).
 
 ## What I learned

@@ -1,12 +1,12 @@
 import { useRef, useState } from "react";
 import Icon from "../../Icon";
 import { getInitials, useProfile } from "../../../context/ProfileContext";
+import { RESUME_URL } from "../../../api/files";
 
 const MAX_ABOUT_LENGTH = 2000;
 const MAX_PHOTO_MB = 5;
 const MAX_RESUME_MB = 5;
 const PHOTO_SIZE_PX = 256;
-const RESUME_TYPES = [".pdf", ".doc", ".docx"];
 
 // Shrinks the photo to a 256x256 square (center crop) so it fits in localStorage.
 function resizeImage(file) {
@@ -33,7 +33,12 @@ function resizeImage(file) {
           PHOTO_SIZE_PX,
         );
       URL.revokeObjectURL(url);
-      resolve(canvas.toDataURL("image/jpeg", 0.85));
+      canvas.toBlob(
+        (blob) =>
+          blob ? resolve(blob) : reject(new Error("Could not read that image.")),
+        "image/jpeg",
+        0.85,
+      );
     };
     image.onerror = () => {
       URL.revokeObjectURL(url);
@@ -48,21 +53,43 @@ function formatFileSize(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+// Waits for the profile before showing the form. Otherwise the form would start
+// empty, and pressing Save could overwrite the real details with blanks.
 function ProfilePage() {
-  const { profile, saveProfile } = useProfile();
+  const { profile, profileError } = useProfile();
+  if (profile) return <ProfileEditor />;
+
+  return (
+    <main className="min-h-[calc(100vh-80px)] bg-[#f5f7fb] p-6 text-center text-sm text-slate-500">
+      {profileError ? (
+        <p role="alert" className="text-red-600">
+          Couldn't load your profile. {profileError} Refresh to try again.
+        </p>
+      ) : (
+        "Loading…"
+      )}
+    </main>
+  );
+}
+
+function ProfileEditor() {
+  const { profile, saveProfile, photoUrl, changePhoto, resume, changeResume } =
+    useProfile();
 
   // Edits go into a draft first; the navbar only changes when you press Save.
   const [draft, setDraft] = useState(profile);
   const [status, setStatus] = useState(null); // { type: "success" | "error", text }
-  const [resume, setResume] = useState(null); // UI only for now, not uploaded anywhere
+  const [isResumeBusy, setIsResumeBusy] = useState(false);
+  const [resumeError, setResumeError] = useState("");
   const [isDragging, setIsDragging] = useState(false);
+  const [isPhotoBusy, setIsPhotoBusy] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   const photoInputRef = useRef(null);
   const resumeInputRef = useRef(null);
 
   const hasChanges =
     draft.name !== profile.name ||
-    draft.photo !== profile.photo ||
     draft.about !== profile.about;
 
   function updateDraft(field, value) {
@@ -90,34 +117,48 @@ function ProfilePage() {
       return;
     }
 
+    await savePhoto(() => resizeImage(file), "Photo saved.");
+  }
+
+  // `getBlob` gives the new photo, or null to remove the current one.
+  async function savePhoto(getBlob, successText) {
+    setIsPhotoBusy(true);
+    setStatus(null);
     try {
-      updateDraft("photo", await resizeImage(file));
+      await changePhoto(await getBlob());
+      setStatus({ type: "success", text: successText });
     } catch (error) {
       setStatus({ type: "error", text: error.message });
+    } finally {
+      setIsPhotoBusy(false); // runs whether it worked or failed
     }
   }
 
   function pickResume(file) {
     if (!file) return;
 
-    const extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
-    if (!RESUME_TYPES.includes(extension)) {
-      setStatus({
-        type: "error",
-        text: "Resume must be a PDF or Word document.",
-      });
+    if (!file.name.toLowerCase().endsWith(".pdf")) {
+      setResumeError("Resume must be a PDF.");
       return;
     }
     if (file.size > MAX_RESUME_MB * 1024 * 1024) {
-      setStatus({
-        type: "error",
-        text: `Resume must be under ${MAX_RESUME_MB} MB.`,
-      });
+      setResumeError(`Resume must be under ${MAX_RESUME_MB} MB.`);
       return;
     }
+    saveResume(file);
+  }
 
-    setResume(file);
-    setStatus(null);
+  // `file` is the new resume, or null to remove the current one.
+  async function saveResume(file) {
+    setIsResumeBusy(true);
+    setResumeError("");
+    try {
+      await changeResume(file);
+    } catch (error) {
+      setResumeError(error.message);
+    } finally {
+      setIsResumeBusy(false);
+    }
   }
 
   function handleResumeDrop(event) {
@@ -126,7 +167,7 @@ function ProfilePage() {
     pickResume(event.dataTransfer.files[0]);
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
 
     const name = draft.name.trim();
@@ -137,15 +178,16 @@ function ProfilePage() {
 
     const nextProfile = { ...draft, name };
     setDraft(nextProfile);
-    const stored = saveProfile(nextProfile);
-    setStatus(
-      stored
-        ? { type: "success", text: "Profile saved." }
-        : {
-            type: "error",
-            text: "Saved for this visit, but the browser couldn't store it.",
-          },
-    );
+    setIsSaving(true);
+    setStatus(null);
+    try {
+      await saveProfile(nextProfile);
+      setStatus({ type: "success", text: "Profile saved." });
+    } catch (error) {
+      setStatus({ type: "error", text: error.message }); // the draft is kept
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   return (
@@ -167,9 +209,9 @@ function ProfilePage() {
           >
             {/* Photo */}
             <div className="flex flex-wrap items-center gap-5">
-              {draft.photo ? (
+              {photoUrl ? (
                 <img
-                  src={draft.photo}
+                  src={photoUrl}
                   alt="Profile"
                   className="h-20 w-20 rounded-full object-cover ring-2 ring-slate-100"
                 />
@@ -183,15 +225,17 @@ function ProfilePage() {
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
+                    disabled={isPhotoBusy}
                     onClick={() => photoInputRef.current.click()}
                     className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-blue-600 transition hover:bg-blue-50"
                   >
-                    Upload photo
+                    {isPhotoBusy ? "Please wait…" : "Upload photo"}
                   </button>
-                  {draft.photo && (
+                  {photoUrl && (
                     <button
                       type="button"
-                      onClick={() => updateDraft("photo", null)}
+                      disabled={isPhotoBusy}
+                      onClick={() => savePhoto(() => null, "Photo removed.")}
                       className="rounded-lg px-3 py-2 text-sm font-medium text-slate-500 transition hover:bg-red-50 hover:text-red-600"
                     >
                       Remove
@@ -270,7 +314,7 @@ function ProfilePage() {
               )}
               <button
                 type="button"
-                disabled={!hasChanges}
+                disabled={!hasChanges || isSaving}
                 onClick={() => {
                   setDraft(profile);
                   setStatus(null);
@@ -281,15 +325,15 @@ function ProfilePage() {
               </button>
               <button
                 type="submit"
-                disabled={!hasChanges}
+                disabled={!hasChanges || isSaving}
                 className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                Save changes
+                {isSaving ? "Saving…" : "Save changes"}
               </button>
             </div>
           </form>
 
-          {/* Right: resume (UI only) */}
+          {/* Right: resume */}
           <section className="h-fit rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
             <h2 className="text-sm font-semibold text-slate-900">Resume</h2>
             <p className="mt-1 text-xs text-slate-500">
@@ -297,29 +341,45 @@ function ProfilePage() {
             </p>
 
             {resume ? (
-              <div className="mt-4 flex items-center gap-3 rounded-lg border border-slate-200 p-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-xs font-bold uppercase text-blue-600">
-                  {resume.name.split(".").pop()}
+              <div className="mt-4 rounded-lg border border-slate-200 p-3">
+                <p className="truncate text-sm font-medium text-slate-900">
+                  {resume.filename}
+                </p>
+                <p className="text-xs text-slate-500">
+                  {formatFileSize(resume.size)} · Uploaded{" "}
+                  {new Date(resume.uploaded_at).toLocaleDateString()}
+                </p>
+                <div className="mt-3 flex gap-4 text-sm font-medium">
+                  <a
+                    href={RESUME_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-blue-600 hover:underline"
+                  >
+                    View
+                  </a>
+                  <button
+                    type="button"
+                    disabled={isResumeBusy}
+                    onClick={() => resumeInputRef.current.click()}
+                    className="text-blue-600 hover:underline"
+                  >
+                    {isResumeBusy ? "Please wait…" : "Replace"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isResumeBusy}
+                    onClick={() => saveResume(null)}
+                    className="text-slate-500 hover:text-red-600"
+                  >
+                    Remove
+                  </button>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-slate-900">
-                    {resume.name}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {formatFileSize(resume.size)}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setResume(null)}
-                  className="rounded-md px-2 py-1 text-sm font-medium text-slate-500 transition hover:bg-red-50 hover:text-red-600"
-                >
-                  Remove
-                </button>
               </div>
             ) : (
               <button
                 type="button"
+                disabled={isResumeBusy}
                 onClick={() => resumeInputRef.current.click()}
                 onDragOver={(event) => {
                   event.preventDefault();
@@ -337,11 +397,10 @@ function ProfilePage() {
                   <Icon name="briefcase" className="h-5 w-5" />
                 </span>
                 <span className="text-sm font-medium text-slate-900">
-                  Drop your resume here, or{" "}
-                  <span className="text-blue-600">browse</span>
+                  {isResumeBusy ? "Uploading…" : "Drop your resume here, or browse"}
                 </span>
                 <span className="mt-1 text-xs text-slate-500">
-                  PDF or Word, up to {MAX_RESUME_MB} MB
+                  PDF, up to {MAX_RESUME_MB} MB
                 </span>
               </button>
             )}
@@ -349,7 +408,7 @@ function ProfilePage() {
             <input
               ref={resumeInputRef}
               type="file"
-              accept={RESUME_TYPES.join(",")}
+              accept=".pdf"
               onChange={(event) => {
                 pickResume(event.target.files[0]);
                 event.target.value = "";
@@ -357,11 +416,11 @@ function ProfilePage() {
               className="hidden"
             />
 
-            <p className="mt-4 flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">
-              <Icon name="info" className="mt-0.5 h-4 w-4 shrink-0" />
-              Resume upload is coming soon. For now, your file stays in this
-              browser tab and isn't sent anywhere.
-            </p>
+            {resumeError && (
+              <p role="alert" className="mt-3 text-sm text-red-600">
+                {resumeError}
+              </p>
+            )}
           </section>
         </div>
       </div>

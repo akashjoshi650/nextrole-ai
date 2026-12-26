@@ -14,8 +14,8 @@ One file per feature. Each file tracks **what's done** (with dates) and **what s
 | 06 | [Documentation](06-documentation.md) | ✅ Done (ongoing) | 2026-11-12 |
 | 07 | [Routing](07-routing.md) | ✅ Done | 2026-10-28 |
 | 08 | [Saved jobs](08-saved-jobs.md) | 🟡 Works locally, backend to do | 2026-10-27 |
-| 09 | [Profile](09-profile.md) | 🟡 Works locally, backend to do | 2026-10-27 |
-| 10 | [Resume upload](10-resume-upload.md) | 🟡 UI only | 2026-10-27 |
+| 09 | [Profile](09-profile.md) | 🟡 Saved on the server, extras to do | 2026-12-26 |
+| 10 | [Resume upload](10-resume-upload.md) | 🟡 Upload done (S3), text extraction to do | 2026-12-26 |
 | 11 | [Database (SQL Server)](11-database.md) | ⬜ Planned | — |
 | 12 | [Real job import](12-real-job-import.md) | ⬜ Planned | — |
 | 13 | [AI matching](13-ai-matching.md) | ⬜ Planned | — |
